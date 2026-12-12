@@ -1,0 +1,415 @@
+:root {
+  color-scheme: light dark;
+
+  --paper: #f7f3ea;
+  --paper-raised: #fdfaf3;
+  --ink: #2e2a24;
+  --ink-soft: #736b5e;
+  --rule: #ddd4c2;
+
+  --mood-1: #7d89a8;
+  --mood-2: #a3b5bd;
+  --mood-3: #d8ccab;
+  --mood-4: #e0ab6d;
+  --mood-5: #cf7257;
+  --on-mood: #221f1a;
+
+  --font: ui-serif, 'AppleMyungjo', 'Nanum Myeongjo', 'Noto Serif KR', serif;
+  --tabs-height: 56px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1c1a17;
+    --paper-raised: #25221e;
+    --ink: #e8e1d3;
+    --ink-soft: #a29a8b;
+    --rule: #3b362f;
+
+    --mood-1: #8793b3;
+    --mood-2: #9fb3bc;
+    --mood-3: #c9bd9c;
+    --mood-4: #d49c5d;
+    --mood-5: #c4664b;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-size: 17px;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(32px + env(safe-area-inset-top)) 28px
+    calc(var(--tabs-height) + 40px + env(safe-area-inset-bottom));
+}
+
+.page-title {
+  margin: 0 0 24px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--ink-soft);
+}
+
+.tabs {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--paper);
+  border-top: 1px solid var(--rule);
+}
+
+.tab {
+  flex: 1;
+  max-width: 160px;
+  height: var(--tabs-height);
+  color: var(--ink-soft);
+}
+
+.tab[aria-current='page'] {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.line-input {
+  display: block;
+  width: 100%;
+  padding: 0;
+  resize: none;
+  font-size: 19px;
+  line-height: 36px;
+  background: repeating-linear-gradient(
+    transparent 0 35px,
+    var(--rule) 35px 36px
+  );
+  background-attachment: local;
+  border: 0;
+  border-radius: 0;
+  field-sizing: content;
+  min-height: 108px;
+}
+
+.line-input:focus {
+  outline: none;
+}
+
+.line-input::placeholder {
+  color: var(--ink-soft);
+}
+
+.counter {
+  margin: 4px 0 20px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.counter-over {
+  color: var(--mood-5);
+  font-weight: 700;
+}
+
+.moods {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  margin: 0 -8px 24px;
+  padding: 0;
+  border: 0;
+}
+
+.mood {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.mood input {
+  position: absolute;
+  opacity: 0;
+}
+
+.mood-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+
+.mood input:checked ~ .mood-dot {
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink);
+}
+
+.mood input:checked ~ .mood-label {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.mood input:focus-visible ~ .mood-dot {
+  outline: 2px solid var(--ink);
+  outline-offset: 6px;
+}
+
+.primary {
+  width: 100%;
+  height: 48px;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+}
+
+.primary:disabled {
+  border-color: var(--rule);
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.status {
+  min-height: 1.7em;
+  margin: 8px 0;
+  text-align: center;
+  font-size: 15px;
+}
+
+.link {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 15px;
+}
+
+.danger {
+  color: var(--mood-5);
+}
+
+.delete-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  font-size: 15px;
+}
+
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -12px 16px;
+}
+
+.month-nav h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.month-nav button {
+  width: 44px;
+  height: 44px;
+  font-size: 26px;
+}
+
+.month-nav button:disabled {
+  color: var(--rule);
+  cursor: default;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin: 0 -8px;
+}
+
+.weekday {
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.day {
+  aspect-ratio: 1;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  font-size: 15px;
+}
+
+.day-filled {
+  color: var(--on-mood);
+}
+
+.day[aria-current='date'] {
+  border-color: var(--ink);
+  border-width: 2px;
+  font-weight: 700;
+}
+
+.day:disabled {
+  color: var(--rule);
+  cursor: default;
+}
+
+h2 {
+  margin: 40px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.numbers {
+  display: flex;
+  gap: 32px;
+  margin: 24px 0 0;
+}
+
+.numbers dt {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.numbers dd {
+  margin: 0;
+  font-size: 24px;
+}
+
+.chart {
+  margin: 0;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.chart text {
+  font-size: 11px;
+  fill: var(--ink-soft);
+}
+
+.chart-rule {
+  stroke: var(--rule);
+  stroke-width: 0.5;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+}
+
+.chart figcaption {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+blockquote {
+  margin: 0 0 20px;
+  padding-left: 14px;
+  border-left: 2px solid var(--mood-5);
+}
+
+blockquote p {
+  margin: 0;
+}
+
+blockquote footer {
+  font-size: 13px;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin: -24px -12px 0 0;
+}
+
+.toolbar button {
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  color: var(--ink-soft);
+}
+
+.file-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.file-button:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.import-plan {
+  margin-top: 16px;
+  text-align: center;
+}
