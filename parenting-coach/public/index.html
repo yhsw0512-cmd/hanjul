@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>온쌤 육아상담소</title>
+<style>
+  :root {
+    --bg: #f6f2ea; --card: #fffdf8; --ink: #2b2620; --muted: #7a7064;
+    --accent: #c2603a; --me: #f0e2d2; --line: #e6ddcf; --warn: #fff1ec; --warn-ink: #8a2f12;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1d1a16; --card: #26221d; --ink: #efe8dc; --muted: #a59a8b;
+      --accent: #e3845d; --me: #3a3027; --line: #3a342c; --warn: #3a2018; --warn-ink: #ffc7b0; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.65 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    display: flex; flex-direction: column; }
+  header { padding: 14px 18px 10px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 18px; }
+  header p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+  main { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; max-width: 760px; width: 100%; margin: 0 auto; }
+  .msg { padding: 12px 14px; border-radius: 14px; max-width: 92%; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+  .bot { background: var(--card); border: 1px solid var(--line); align-self: flex-start; }
+  .me { background: var(--me); align-self: flex-end; }
+  .bot strong { color: var(--accent); }
+  .crisis { background: var(--warn); color: var(--warn-ink); border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+  .crisis a { color: inherit; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  form { display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); max-width: 760px; width: 100%; margin: 0 auto; }
+  textarea { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; background: var(--card); color: var(--ink); max-height: 160px; }
+  form button { border: 0; border-radius: 12px; padding: 0 18px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  form button:disabled { opacity: .5; cursor: default; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); padding: 0 12px 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>온쌤 육아상담소</h1>
+  <p>소아청소년정신의학·발달심리학에 기반한 육아상담</p>
+</header>
+<main id="log">
+  <div class="msg bot">안녕하세요, 온쌤입니다. 요즘 아이 키우면서 어떤 점이 가장 마음에 걸리세요?
+아이 <strong>나이(개월 수)</strong>와 <strong>어떤 상황에서 그런 행동이 나오는지</strong> 함께 알려 주시면 더 정확히 도와드릴 수 있어요.</div>
+  <div class="chips" id="chips">
+    <button>네 살 아이가 마트에서 드러누워 떼를 써요</button>
+    <button>동생이 생긴 뒤 큰애가 아기처럼 굴어요</button>
+    <button>화가 나면 아이에게 소리를 지르게 돼요</button>
+    <button>두 돌인데 말이 늦은 것 같아요</button>
+  </div>
+</main>
+<form id="form">
+  <textarea id="input" rows="1" placeholder="고민을 적어 주세요" maxlength="4000"></textarea>
+  <button id="send" type="submit">보내기</button>
+</form>
+<footer>상담 내용은 이 기기에만 남고 새로고침하면 사라집니다. 진단이나 치료를 대신하지 않습니다.</footer>
+<script>
+  const log = document.getElementById('log');
+  const form = document.getElementById('form');
+  const input = document.getElementById('input');
+  const sendBtn = document.getElementById('send');
+  const history = [];
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  // **굵게** 와 머리글(#)만 가볍게 처리한다.
+  function render(text) {
+    return escapeHtml(text)
+      .replace(/^#{1,6}\s*(.+)$/gm, '<strong>$1</strong>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  }
+  function add(cls, html) {
+    const el = document.createElement('div');
+    el.className = cls;
+    el.innerHTML = html;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  }
+  function showCrisis(contacts) {
+    const lines = contacts.map((c) => `${escapeHtml(c.label)}: <a href="tel:${c.number}">${c.number}</a>`).join('<br>');
+    return add('crisis', `지금 안전이 가장 중요합니다. 혼자 견디지 마시고 바로 연락해 주세요.<br>${lines}`);
+  }
+
+  async function ask(text) {
+    document.getElementById('chips')?.remove();
+    history.push({ role: 'user', content: text });
+    add('msg me', escapeHtml(text));
+    const bubble = add('msg bot', '…');
+    sendBtn.disabled = true;
+    let answer = '';
+    let failed = false;
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ messages: history.slice(-40) }),
+      });
+      if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error || '연결 오류');
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let idx;
+        while ((idx = buf.indexOf('\n\n')) >= 0) {
+          const raw = buf.slice(0, idx);
+          buf = buf.slice(idx + 2);
+          const event = /^event: (.+)$/m.exec(raw)?.[1];
+          const data = JSON.parse(/^data: (.*)$/m.exec(raw)?.[1] ?? 'null');
+          if (event === 'text') { answer += data; bubble.innerHTML = render(answer); log.scrollTop = log.scrollHeight; }
+          else if (event === 'crisis') { log.insertBefore(showCrisis(data), bubble); }
+          else if (event === 'error') { failed = true; bubble.textContent = data; }
+        }
+      }
+    } catch (e) {
+      failed = true;
+      bubble.textContent = e.message || '연결 오류';
+    }
+    if (failed || !answer) history.pop(); // 실패한 질문은 기록에서 빼고 다시 보낼 수 있게 한다
+    else history.push({ role: 'assistant', content: answer });
+    sendBtn.disabled = false;
+    input.focus();
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text || sendBtn.disabled) return;
+    input.value = '';
+    input.style.height = '';
+    ask(text);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+  });
+  input.addEventListener('input', () => { input.style.height = ''; input.style.height = input.scrollHeight + 'px'; });
+  document.getElementById('chips').addEventListener('click', (e) => {
+    if (e.target.tagName === 'BUTTON' && !sendBtn.disabled) ask(e.target.textContent);
+  });
+</script>
+</body>
+</html>
