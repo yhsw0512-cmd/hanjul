@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnnotatedPassage } from '../components/AnnotatedPassage';
 import { localDateKey } from '../lib/date';
+import { loadMarks, saveMarks, type Mark } from '../lib/marks';
 import { gradeQuiz, gradeRoles, roleOptions } from '../lib/grade';
 import { countChars, type Passage } from '../lib/passage';
 import type { ReadRecord } from '../lib/records';
@@ -104,6 +106,16 @@ export function Reader({
   const top = useRef<HTMLDivElement>(null);
   const options = useMemo(() => roleOptions(passage), [passage]);
   const chars = useMemo(() => countChars(passage), [passage]);
+  const [marks, setMarksState] = useState<Mark[]>(() => loadMarks(passage.id));
+  const [margins, setMarginsState] = useState(() => localStorage.getItem('dokhae:margins') !== 'off');
+  const setMarks = (m: Mark[]) => {
+    saveMarks(passage.id, m);
+    setMarksState(m);
+  };
+  const setMargins = (on: boolean) => {
+    localStorage.setItem('dokhae:margins', on ? 'on' : 'off');
+    setMarginsState(on);
+  };
 
   useEffect(() => {
     if (progress.step !== 'result') localStorage.setItem(progressKey(passage.id), JSON.stringify(progress));
@@ -147,13 +159,18 @@ export function Reader({
   };
 
   const stepIndex = STEPS.findIndex((s) => s.key === progress.step);
-  const body = (
-    <article className="passage" style={{ fontSize }}>
-      {passage.paragraphs.map((para, i) => (
-        <p key={i}>{para.text}</p>
-      ))}
-    </article>
+  const annotated = (editable: boolean) => (
+    <AnnotatedPassage
+      passage={passage}
+      marks={marks}
+      onMarks={setMarks}
+      fontSize={fontSize}
+      margins={margins}
+      onMargins={setMargins}
+      editable={editable}
+    />
   );
+  const wide = progress.step === 'read' || showText;
 
   return (
     <div className="reader" ref={top}>
@@ -170,7 +187,7 @@ export function Reader({
         </ol>
       </header>
 
-      <div className="page">
+      <div className={`page ${wide && margins ? 'wide' : ''}`}>
         <p className="kicker">
           {passage.field} · {chars.toLocaleString()}자
         </p>
@@ -180,10 +197,11 @@ export function Reader({
         {progress.step === 'read' && (
           <>
             <p className="hint">
-              처음부터 끝까지 한 번에 읽어 보세요. 문단마다 "이 문단은 무슨 일을 하나"를 떠올리며 읽으면 다음 단계가
-              쉬워집니다.
+              책에 펜으로 쓰듯 읽어 보세요. 아래 도구로 <b>[ ]</b> 범위를 묶고 왼쪽 여백에 도형과 라벨을, 밑줄을 긋고
+              화살표로 오른쪽 여백에 메모를 남길 수 있습니다. 도구를 누른 뒤 시작 글자와 끝 글자를 차례로 누르거나, 글을
+              길게 눌러 선택한 다음 도구를 누르세요. 표시를 누르면 고치거나 지울 수 있습니다.
             </p>
-            {body}
+            {annotated(true)}
             <button
               className="primary"
               onClick={() => {
@@ -238,7 +256,7 @@ export function Reader({
             <button className="link toggle" onClick={() => setShowText((v) => !v)}>
               {showText ? '본문 접기' : '본문 다시 보기'}
             </button>
-            {showText && body}
+            {showText && annotated(false)}
             {passage.questions.map((q, i) => (
               <fieldset key={i} className="question">
                 <legend>
@@ -301,7 +319,13 @@ export function Reader({
         )}
 
         {progress.step === 'result' && (
-          <Result passage={passage} progress={progress} chars={chars} onRestart={restart} onClose={onClose} />
+          <>
+            <Result passage={passage} progress={progress} chars={chars} onRestart={restart} onClose={onClose} marks={marks} />
+            <button className="link toggle" onClick={() => setShowText((v) => !v)}>
+              {showText ? '본문 접기' : '내 표시와 함께 본문 다시 읽기'}
+            </button>
+            {showText && annotated(true)}
+          </>
         )}
       </div>
     </div>
@@ -314,13 +338,19 @@ function Result({
   chars,
   onRestart,
   onClose,
+  marks,
 }: {
   passage: Passage;
   progress: Progress;
   chars: number;
   onRestart: () => void;
   onClose: () => void;
+  marks: Mark[];
 }) {
+  const fullText = passage.paragraphs.map((p) => p.text).join('');
+  const myNotes = [...marks]
+    .filter((m) => (m.kind === 'range' && (m.label || m.shape)) || (m.kind === 'underline' && m.note))
+    .sort((a, b) => a.start - b.start);
   const quiz = gradeQuiz(passage, progress.answers);
   const roleCorrect = gradeRoles(passage, progress.roles);
   const cpm = progress.readSeconds >= 30 ? Math.round((chars / progress.readSeconds) * 60) : null;
@@ -387,6 +417,33 @@ function Result({
           );
         })}
       </ol>
+
+      {myNotes.length > 0 && (
+        <>
+          <h2 className="section">내 여백 메모</h2>
+          <ul className="my-notes">
+            {myNotes.map((m) => (
+              <li key={m.id}>
+                {m.kind === 'range' ? (
+                  <>
+                    <span className="mn-label">
+                      {m.shape} {m.label}
+                    </span>
+                    <span className="mn-quote">[{fullText.slice(m.start, Math.min(m.end + 1, m.start + 40))}…]</span>
+                  </>
+                ) : (
+                  m.kind === 'underline' && (
+                    <>
+                      <span className="mn-quote ul-quote">{fullText.slice(m.start, m.end + 1)}</span>
+                      <span className="mn-label">→ {m.note}</span>
+                    </>
+                  )
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h2 className="section">요약 비교</h2>
       <p className="compare">

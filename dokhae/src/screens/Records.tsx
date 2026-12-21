@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { formatDate } from '../lib/date';
+import { allMarks, mergeMarks, type Mark } from '../lib/marks';
 import { replaceRecords, stats, streak, type ReadRecord } from '../lib/records';
 import type { Settings } from '../lib/settings';
 
@@ -21,7 +22,7 @@ export function Records({
   const file = useRef<HTMLInputElement>(null);
 
   const exportRecords = async () => {
-    const blob = new Blob([JSON.stringify({ app: 'dokhae', version: 1, records }, null, 1)], {
+    const blob = new Blob([JSON.stringify({ app: 'dokhae', version: 2, records, marks: allMarks() }, null, 1)], {
       type: 'application/json',
     });
     const name = `한편-기록-${new Date().toISOString().slice(0, 10)}.json`;
@@ -39,7 +40,7 @@ export function Records({
 
   const importRecords = async (f: File) => {
     try {
-      const data = JSON.parse(await f.text()) as { records?: ReadRecord[] };
+      const data = JSON.parse(await f.text()) as { records?: ReadRecord[]; marks?: Record<string, Mark[]> };
       if (!Array.isArray(data.records)) throw new Error();
       const byId = new Map(records.map((r) => [r.passageId, r]));
       for (const r of data.records) {
@@ -49,7 +50,8 @@ export function Records({
       const merged = [...byId.values()].sort((a, b) => b.finishedAt - a.finishedAt);
       replaceRecords(merged);
       onRecords(merged);
-      alert(`기록 ${data.records.length}개를 합쳤습니다.`);
+      const added = data.marks && typeof data.marks === 'object' ? mergeMarks(data.marks) : 0;
+      alert(`기록 ${data.records.length}개${added ? `, 여백 표시 ${added}개` : ''}를 합쳤습니다.`);
     } catch {
       alert('이 파일은 읽을 수 없습니다.');
     }
@@ -127,7 +129,7 @@ export function Records({
       </label>
 
       <h2 className="section">백업</h2>
-      <p className="muted small">기록은 이 기기에만 있습니다. 다른 기기로 옮기거나 보관하려면 내보내세요.</p>
+      <p className="muted small">기록과 여백 표시는 이 기기에만 있습니다. 다른 기기로 옮기거나 보관하려면 내보내세요.</p>
       <div className="actions-row">
         <button className="secondary" onClick={exportRecords} disabled={!records.length}>
           내보내기

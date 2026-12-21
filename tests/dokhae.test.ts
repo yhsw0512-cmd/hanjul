@@ -3,6 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { gradeQuiz, gradeRoles, roleOptions, shuffle } from '../dokhae/src/lib/grade';
 import { mergeEntries, todaysEntries } from '../dokhae/src/lib/library';
 import {
+  allMarks,
+  charStyles,
+  loadMarks,
+  marksAt,
+  mergeMarks,
+  paragraphOffsets,
+  saveMarks,
+  snapToWords,
+  span,
+  stack,
+  type Mark,
+} from '../dokhae/src/lib/marks';
+import {
   FIELDS,
   PASSAGE_SCHEMA,
   checkPassage,
@@ -197,5 +210,70 @@ describe('기록', () => {
     expect(s.roleRate).toBeCloseTo(0.8);
     expect(s.charsPerMinute).toBe(500);
     expect(s.byKind).toContainEqual({ kind: '추론', correct: 2, total: 2 });
+  });
+});
+
+describe('여백 표시', () => {
+  it('거꾸로 눌러도 범위가 바르게 잡힌다', () => {
+    expect(span(30, 12)).toEqual({ start: 12, end: 30 });
+  });
+
+  it('[ ]와 밑줄, 동그라미를 글자마다 표시한다', () => {
+    const marks: Mark[] = [
+      { id: 'r', kind: 'range', start: 2, end: 6, shape: '△', label: '도입' },
+      { id: 'u', kind: 'underline', start: 3, end: 4, note: '' },
+      { id: 'c', kind: 'circle', start: 8, end: 10 },
+    ];
+    const st = charStyles(12, marks);
+    expect(st[2].opens).toBe(1);
+    expect(st[6].closes).toBe(1);
+    expect(st.map((s) => s.underline)).toEqual([false, false, false, true, true, false, false, false, false, false, false, false]);
+    expect([st[8].circle, st[9].circle, st[10].circle]).toEqual(['start', 'mid', 'end']);
+  });
+
+  it('누른 글자에서 안쪽 표시부터 찾는다', () => {
+    const marks: Mark[] = [
+      { id: 'big', kind: 'range', start: 0, end: 100, shape: '', label: '' },
+      { id: 'small', kind: 'underline', start: 10, end: 20, note: '' },
+    ];
+    expect(marksAt(marks, 15).map((m) => m.id)).toEqual(['small', 'big']);
+    expect(marksAt(marks, 50).map((m) => m.id)).toEqual(['big']);
+  });
+
+  it('여백 메모는 겹치지 않게 아래로 민다', () => {
+    const tops = stack([
+      { id: 'b', want: 100, height: 40 },
+      { id: 'a', want: 90, height: 30 },
+      { id: 'c', want: 300, height: 10 },
+    ]);
+    expect(tops.get('a')).toBe(90);
+    expect(tops.get('b')).toBe(126);
+    expect(tops.get('c')).toBe(300);
+  });
+
+  it('손가락으로 누른 범위는 어절 단위로 넓히되 문단을 넘지 않는다', () => {
+    const text = '나는 생각한다. 고로존재한다.' + '둘째 문단';
+    const offsets = [0, 16];
+    // "생각한다."의 '각'부터 "고로존재한다."의 '존'까지 → 두 어절 전체
+    expect(snapToWords(text, offsets, 4, 11)).toEqual({ start: 3, end: 15 });
+    // 첫 문단 끝 어절을 눌러도 둘째 문단으로 넘어가지 않는다
+    expect(snapToWords(text, offsets, 12, 12).end).toBe(15);
+    expect(snapToWords(text, offsets, 17, 17).start).toBe(16);
+  });
+
+  it('문단 시작 위치를 누적한다', () => {
+    expect(paragraphOffsets(['가나다', '라마', '바'])).toEqual([0, 3, 5]);
+  });
+
+  it('저장하고, 백업에서 가져오면 없는 것만 더한다', () => {
+    const s = new MemoryStorage();
+    const a: Mark = { id: 'a', kind: 'circle', start: 1, end: 2 };
+    const b: Mark = { id: 'b', kind: 'underline', start: 3, end: 4, note: '→ 요약' };
+    saveMarks('p1', [a], s);
+    expect(loadMarks('p1', s)).toEqual([a]);
+    expect(mergeMarks({ p1: [a, b], p2: [a] }, s)).toBe(2);
+    expect(allMarks(s)).toEqual({ p1: [a, b], p2: [a] });
+    saveMarks('p2', [], s);
+    expect(Object.keys(allMarks(s))).toEqual(['p1']);
   });
 });
