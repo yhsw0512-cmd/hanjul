@@ -3,15 +3,18 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # 매일 한국 시간 새벽 4시 17분: 독해 앱에 오늘의 글 두 편을 만들어 올린다.
+  schedule:
+    - cron: '17 19 * * *'
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -19,6 +22,8 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,6 +31,23 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+
+      - name: 오늘의 글 만들기
+        if: github.event_name != 'push' && env.HAS_KEY == 'true'
+        # 글을 못 만들어도 앱은 배포한다. 앱은 가장 최근 글을 보여 준다.
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          npm run generate
+          git add dokhae/public/passages
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "오늘의 글 $(TZ=Asia/Seoul date +%F)"
+            git push
+          fi
+
       - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
